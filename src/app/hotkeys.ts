@@ -24,7 +24,7 @@ function handleKeydown(event: KeyboardEvent): void {
     if (!event.repeat) Services.Save.toMachine(shiftKey); // keydown supplies the file picker's user activation
     return;
   }
-  if (altKey && !ctrlKey && !shiftKey) event.preventDefault(); // disallow plain alt key combinations
+  if (altKey && !ctrlKey && !shiftKey && !metaKey) event.preventDefault(); // disallow plain alt key combinations
   if (ctrlKey && ["KeyS", "KeyC"].includes(code)) event.preventDefault(); // disallow CTRL + S and CTRL + C
   if (["F1", "F2", "F6", "F9", "Tab"].includes(code)) event.preventDefault(); // disallow default Fn and Tab
   if (isBattleSpace(event)) event.preventDefault(); // a focused button is not pressed by it

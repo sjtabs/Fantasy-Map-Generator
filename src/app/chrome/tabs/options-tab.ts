@@ -296,10 +296,10 @@ const TEMPLATE = /* html */ `
       </td>
       <td>${t("Cultures number")}</td>
       <td>
-        <input id="culturesInput" data-option="cultures" type="range" min="1" />
+        <input id="culturesInput" data-option="cultures" type="range" min="0" />
       </td>
       <td>
-        <input id="culturesOutput" data-option="cultures" type="number" min="1" />
+        <input id="culturesOutput" data-option="cultures" type="number" min="0" />
       </td>
     </tr>
     <tr data-tip="${t("Select a set of cultures to be used for names and cultures generation")}">
