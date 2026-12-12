@@ -6,7 +6,12 @@ import { setSeed } from "@/app/seed";
 import { initShell, warnIfServerless } from "@/app/shell";
 import { Controllers } from "@/controllers";
 import { getPointsNumber } from "@/data/graph-density";
-import { GenerationPipeline } from "@/model/generation-pipeline";
+import {
+  ensurePackDefaults,
+  GenerationPipeline,
+  type GenerationPipelineStepId,
+  PHYSICAL_CUTOFF_STEP
+} from "@/model/generation-pipeline";
 import { Icons } from "@/model/icons";
 import { mapHistory, registerMap } from "@/model/map-history";
 import { Options } from "@/model/options/options-model";
@@ -61,6 +66,21 @@ export async function boot(): Promise<void> {
   initiateAutosave();
 }
 
+let defaultPipelineCutoff: GenerationPipelineStepId | null = PHYSICAL_CUTOFF_STEP;
+
+/** Return the active default generation pipeline cutoff step, or null for full generation */
+export function getPipelineCutoff(): GenerationPipelineStepId | null {
+  return defaultPipelineCutoff;
+}
+
+/** Set the default generation pipeline cutoff step (or null for full generation), validating against known steps */
+export function setPipelineCutoff(step: GenerationPipelineStepId | null): void {
+  if (step !== null && !GenerationPipeline.stepIds.includes(step)) {
+    throw new Error(`Unknown generation pipeline cutoff step: "${step}"`);
+  }
+  defaultPipelineCutoff = step;
+}
+
 export type GenerationConfig = {
   seed?: string;
   graph?: GridGraph;
@@ -68,12 +88,13 @@ export type GenerationConfig = {
   height?: number;
   points?: number;
   jitter?: number;
+  stopAt?: GenerationPipelineStepId;
 };
 
 /** Generate a whole new world; false where it failed. The caller draws and registers it */
 export async function generate(config?: GenerationConfig): Promise<boolean> {
   try {
-    const { seed: precreatedSeed, graph: precreatedGraph, width, height, points, jitter } = config || {};
+    const { seed: precreatedSeed, graph: precreatedGraph, width, height, points, jitter, stopAt } = config || {};
     Options.setGraphSize(width, height);
     setSeed(precreatedSeed);
     Options.randomize();
@@ -86,7 +107,9 @@ export async function generate(config?: GenerationConfig): Promise<boolean> {
     }
     applyGraphSize(); // TODO: DOM change, not part of generation
 
-    await GenerationPipeline.run({ graph: precreatedGraph });
+    const cutoff = stopAt ?? defaultPipelineCutoff ?? undefined;
+    await GenerationPipeline.run({ graph: precreatedGraph }, { stopAt: cutoff });
+    if (cutoff) ensurePackDefaults();
     Hatches.sync(); // drops the previous map's derived hatchings
     Options.persist();
 

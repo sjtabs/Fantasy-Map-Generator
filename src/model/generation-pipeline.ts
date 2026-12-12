@@ -22,7 +22,7 @@ import { Pipeline, type PipelineStep } from "@/model/pipeline";
 import { Burgs } from "@/model/political/burgs-generator";
 import { Military } from "@/model/political/military-generator";
 import { Provinces } from "@/model/political/provinces-generator";
-import { States } from "@/model/political/states-generator";
+import { noFinance, States } from "@/model/political/states-generator";
 import { Zones } from "@/model/political/zones-generator";
 import { Cultures } from "@/model/society/cultures-generator";
 import { Development } from "@/model/society/development-generator";
@@ -33,6 +33,7 @@ import { Journeys } from "@/model/story/journeys/journeys-generator";
 import { Lore } from "@/model/story/lore";
 import { Markers } from "@/model/story/markers-generator";
 import type { GridGraph } from "@/types/grid-graph";
+import type { PackedGraph } from "@/types/packed-graph";
 import { Coordinates } from "./physical/coordinates";
 
 const generationPipelineSteps = [
@@ -84,7 +85,9 @@ const generationPipelineSteps = [
   { id: "legends", run: () => Legends.initiate() }
 ] as const satisfies PipelineStep<string, GenerationContext>[];
 
-type GenerationPipelineStepId = (typeof generationPipelineSteps)[number]["id"];
+export type GenerationPipelineStepId = (typeof generationPipelineSteps)[number]["id"];
+
+export const PHYSICAL_CUTOFF_STEP: GenerationPipelineStepId = "ice";
 
 type GenerationContext = {
   graph?: GridGraph; // pre-created grid to use instead of generating one
@@ -93,6 +96,51 @@ export const GenerationPipeline = new Pipeline<GenerationPipelineStepId, Generat
   "Generation Pipeline",
   generationPipelineSteps
 );
+
+/** Populate missing post-physical `pack` and `pack.cells` defaults without overwriting existing physical data */
+export function ensurePackDefaults(): void {
+  const routesMissing = pack.routes === undefined;
+
+  if (pack.cells) {
+    const cells = pack.cells;
+    const n = cells.i?.length ?? 0;
+    cells.good ??= new Uint16Array(n);
+    cells.s ??= new Int16Array(n);
+    cells.pop ??= new Float32Array(n);
+    cells.culture ??= new Uint16Array(n);
+    cells.burg ??= new Uint16Array(n);
+    cells.state ??= new Uint16Array(n);
+    cells.province ??= new Uint16Array(n);
+    cells.religion ??= new Uint16Array(n);
+    cells.market ??= new Uint16Array(n);
+    cells.prosperity ??= new Uint8Array(n);
+    cells.development ??= new Uint8Array(n);
+    cells.routes ??= {};
+  }
+
+  pack.cultures ??= [{ i: 0, name: "Wildlands" }] as unknown as PackedGraph["cultures"];
+  pack.burgs ??= [0] as unknown as PackedGraph["burgs"];
+  pack.states ??= [{ i: 0, name: "Neutrals", economy: noFinance() }] as unknown as PackedGraph["states"];
+  pack.provinces ??= [0] as unknown as PackedGraph["provinces"];
+  pack.religions ??= [{ i: 0, name: "No religion" }] as unknown as PackedGraph["religions"];
+
+  pack.rivers ??= [];
+  pack.relief ??= [];
+  pack.ice ??= [];
+  pack.measurers ??= [];
+  pack.routes ??= [];
+  pack.markets ??= [];
+  pack.deals ??= [];
+  pack.zones ??= [];
+  pack.markers ??= [];
+  pack.events ??= [];
+  pack.addedLabels ??= [];
+  pack.journeys ??= [];
+  pack.legends ??= [];
+
+  // Clear any stale route cache left over from a prior map when routes were not generated
+  if (routesMissing) Routes.sync();
+}
 
 const erasePipelineSteps = [
   { id: "markupGrid", run: () => Features.markupGrid() },

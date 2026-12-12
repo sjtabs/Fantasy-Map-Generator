@@ -3,7 +3,7 @@ import { hideOptions, toggleOptions } from "@/app/chrome/options-panel";
 import { changeCellsDensity } from "@/app/chrome/tabs/options-tab";
 import { drawCellsValue, drawPath, drawPoint, drawPolygons, drawRouteConnections } from "@/app/debug-drawing";
 import { applyLayersPreset, applyURLLayers } from "@/app/layers-presets";
-import { regenerateMap, regeneratePrompt } from "@/app/lifecycle";
+import { getPipelineCutoff, regenerateMap, regeneratePrompt, setPipelineCutoff } from "@/app/lifecycle";
 import { generateMapWithSeed, restoreSeed, showSeedHistoryDialog } from "@/app/seed";
 import { Controllers } from "@/controllers";
 import { heightmapTemplates } from "@/data/heightmap-templates";
@@ -27,7 +27,12 @@ import { Taxes } from "@/model/economy/taxes";
 import { Trade } from "@/model/economy/trade";
 import { TradeRoutes } from "@/model/economy/trade-routes";
 import { TradeTraffic } from "@/model/economy/trade-traffic";
-import { ErasePipeline, GenerationPipeline } from "@/model/generation-pipeline";
+import {
+  ErasePipeline,
+  ensurePackDefaults,
+  GenerationPipeline,
+  PHYSICAL_CUTOFF_STEP
+} from "@/model/generation-pipeline";
 import { GraphOverride } from "@/model/graph/graph-override";
 import { Grid } from "@/model/graph/grid-generator";
 import { Pack } from "@/model/graph/pack-generator";
@@ -159,8 +164,10 @@ const FMG = {
   EconomyDebug,
   Emblems,
   ErasePipeline,
+  ensurePackDefaults,
   Features,
   GenerationPipeline,
+  PHYSICAL_CUTOFF_STEP,
   Goods,
   Corruption,
   GraphOverride,
@@ -237,6 +244,8 @@ const FMG = {
 
   regenerateMap,
   regeneratePrompt,
+  getPipelineCutoff,
+  setPipelineCutoff,
   generateMapWithSeed,
   restoreSeed,
   showSeedHistoryDialog,

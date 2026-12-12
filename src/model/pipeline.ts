@@ -9,6 +9,10 @@ export interface PipelineStep<Id extends string = string, TContext = void> {
   run: (context: TContext) => unknown;
 }
 
+export interface PipelineRunOptions<Id extends string = string> {
+  stopAt?: Id;
+}
+
 export class Pipeline<Id extends string = string, TContext = void> {
   private readonly name: string;
   private readonly steps: readonly PipelineStep<Id, TContext>[];
@@ -18,7 +22,18 @@ export class Pipeline<Id extends string = string, TContext = void> {
     this.steps = steps;
   }
 
-  async run(context: TContext): Promise<void> {
+  /** Step identifiers in execution order */
+  get stepIds(): readonly Id[] {
+    return this.steps.map(step => step.id);
+  }
+
+  /** Run pipeline steps in order, optionally halting right after `stopAt` */
+  async run(context: TContext, runOptions?: PipelineRunOptions<Id>): Promise<void> {
+    const stopAt = runOptions?.stopAt;
+    if (stopAt !== undefined && !this.steps.some(step => step.id === stopAt)) {
+      throw new Error(`${this.name}: unknown stopAt step "${stopAt}"`);
+    }
+
     log.group(this.name);
     log.time(this.name);
     const start = performance.now();
@@ -37,6 +52,8 @@ export class Pipeline<Id extends string = string, TContext = void> {
           log.timeEnd(step.id);
           performance.measure(step.id, { start: stepStart, detail: this.name });
         }
+
+        if (step.id === stopAt) break;
       }
     } finally {
       log.timeEnd(this.name);
