@@ -43,7 +43,7 @@
 - **Typing**: Explicit TypeScript interfaces for all shared domain objects, `any` is prohibited.
 - **Linting and formatting**: Enforced via Biome (`biome.json`).
 - **Style**: Double quotes, no trailing commas, 120 line width, semicolons required.
-- **Comments**: Don't repeat information that is in docs. Prefer one-liners or no comments.
+- **Comments**: Don't repeat information that is in docs.
 - **Imports**: Mandatory `@/*` aliases `src/*` over deep `../../` relative paths; keep sibling imports relative.
 - **DOM lookups**: No `getElementById`, utils `ensureEl` when the element must exist, `findEl` when it may be missing.
 - **Order**: Files MUST be readable from top to bottom.
