@@ -16,6 +16,7 @@ import {
   getFriendlyPrecipitation,
   getHeight
 } from "@/model/units";
+import { SUBSISTENCE_MODE_LABELS, SubsistenceMode } from "@/model/worldgen/demographics-generator";
 import { Dialog } from "@/ui/dialog/dialog";
 import { debounce, getLatitude, getLongitude } from "@/utils/common-utils";
 import { SEA_LEVEL } from "@/utils/height-utils";
@@ -67,6 +68,7 @@ function renderDialog(): void {
     <p><b>${t("Burg Production")}:</b> <span id="infoBurgProduction">n/a</span></p>
     <p><b>${t("Ecology")}:</b> <span id="infoEcology">n/a</span></p>
     <p><b>${t("Carrying Capacity")}:</b> <span id="infoCarryingCapacity">n/a</span></p>
+    <p><b>${t("Subsistence")}:</b> <span id="infoSubsistence">n/a</span></p>
   </div>`;
 
   ensureEl("dialogs").insertAdjacentHTML("beforeend", HTML);
@@ -126,6 +128,7 @@ function updateFields(point: Point, cellId: number, gridCellId: number): void {
   const isLandCell = cells.h[cellId] >= SEA_LEVEL;
   set("infoEcology", getEcologyInfo(cellId, isLandCell));
   set("infoCarryingCapacity", getCarryingCapacityInfo(cellId, isLandCell));
+  set("infoSubsistence", getSubsistenceInfo(cellId, isLandCell));
 }
 
 function set(id: string, value: string | number) {
@@ -169,6 +172,22 @@ function getCarryingCapacityInfo(cellId: number, isLandCell: boolean): string {
   const capacity = pack.carryingCapacity;
   if (!isLandCell || !capacity) return "n/a";
   return `Agri ${si(capacity.agriculture[cellId])} · Pastoral ${si(capacity.pastoral[cellId])} · Fish ${si(capacity.fishing[cellId])} · Forage ${si(capacity.foraging[cellId])} · Max ${si(capacity.maxPotential[cellId])}`;
+}
+
+function getSubsistenceInfo(cellId: number, isLandCell: boolean): string {
+  const demographics = pack.demographics;
+  if (!isLandCell || !demographics) return "n/a";
+
+  const mode = demographics.mode[cellId];
+  const label = SUBSISTENCE_MODE_LABELS[mode] ?? "Uninhabited";
+  const pop = demographics.population[cellId];
+  const hearthId = demographics.hearthId[cellId];
+  const tick = demographics.adoptionTick[cellId];
+
+  if (mode === SubsistenceMode.Uninhabited) return `${label} · Pop 0`;
+  if (hearthId > 0 && tick >= 0) return `${label} · Pop ${si(pop)} · Hearth #${hearthId} (t${tick})`;
+  if (tick >= 0) return `${label} · Pop ${si(pop)} (t${tick})`;
+  return `${label} · Pop ${si(pop)}`;
 }
 
 function listProduction(produced: Record<string, number>): string {

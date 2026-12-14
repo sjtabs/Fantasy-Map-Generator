@@ -88,6 +88,7 @@ import { Styles } from "@/model/styles/styles";
 import { Tags } from "@/model/tags";
 import * as units from "@/model/units";
 import { CarryingCapacity } from "@/model/worldgen/carrying-capacity-generator";
+import { Demographics, getSimulationTicks, setSimulationTicks } from "@/model/worldgen/demographics-generator";
 import { Ecology } from "@/model/worldgen/ecology-generator";
 import { WorldgenPipeline } from "@/model/worldgen/worldgen-pipeline";
 import { fitLegendBox } from "@/renderers/draw-legend";
@@ -172,6 +173,7 @@ const FMG = {
   Cultures,
   CustomIcons,
   Deals,
+  Demographics,
   Development,
   Ecology,
   EconomyDebug,
@@ -282,6 +284,8 @@ const FMG = {
   drawPath,
   getWorldgenOverlay,
   setWorldgenOverlay,
+  getSimulationTicks,
+  setSimulationTicks,
   getVertexPath: (cells: number[]) => pathUtils.getVertexPath(cells, pack)
 };
 

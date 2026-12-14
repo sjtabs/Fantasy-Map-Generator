@@ -15,6 +15,7 @@ import type { Religion } from "@/model/society/religions-generator";
 import type { MapEvent } from "@/model/story/events";
 import type { Marker } from "@/model/story/markers-generator";
 import type { CarryingCapacityLayer } from "@/model/worldgen/carrying-capacity-generator";
+import type { DemographicsLayer } from "@/model/worldgen/demographics-generator";
 import type { EcologyLayer } from "@/model/worldgen/ecology-generator";
 import type { Deal, Market } from "@/types/economy";
 import type { Journey } from "./journey";
@@ -83,4 +84,5 @@ export interface PackedGraph {
   legends: Legend[];
   ecology?: EcologyLayer;
   carryingCapacity?: CarryingCapacityLayer;
+  demographics?: DemographicsLayer;
 }

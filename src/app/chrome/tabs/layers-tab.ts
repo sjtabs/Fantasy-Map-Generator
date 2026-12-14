@@ -2,9 +2,16 @@
 
 import { Controllers } from "@/controllers";
 import { LAYER_TOGGLES, underlineHotkey } from "@/data/layer-labels";
+import {
+  Demographics,
+  ERA_PRESETS,
+  getSimulationTicks,
+  setSimulationTicks
+} from "@/model/worldgen/demographics-generator";
 import type { LayerId } from "@/renderers/layers";
 import { Layers } from "@/renderers/layers";
 import {
+  refreshWorldgenOverlay,
   setWorldgenOverlay,
   WORLDGEN_OVERLAY_OPTIONS,
   type WorldgenOverlayId
@@ -34,7 +41,7 @@ export const LAYER_PRESETS: Record<string, string> = {
 export const getLayerByShortcut = (code: string): LayerId | undefined =>
   [...LAYER_TOGGLES].find(([, button]) => button.shortcut === code)?.[0];
 
-const renderWorldgenOptions = (group: "ecology" | "carryingCapacity"): string =>
+const renderWorldgenOptions = (group: "ecology" | "carryingCapacity" | "demographics"): string =>
   WORLDGEN_OVERLAY_OPTIONS.filter(option => option.group === group)
     .map(option => `<option value="${option.id}">${t(option.label)}</option>`)
     .join("");
@@ -72,7 +79,31 @@ const TEMPLATE = /* html */ `
       <optgroup label="${t("Carrying Capacity")}">
         ${renderWorldgenOptions("carryingCapacity")}
       </optgroup>
+      <optgroup label="${t("Demographics")}">
+        ${renderWorldgenOptions("demographics")}
+      </optgroup>
     </select>
+  </div>
+  <div class="head">
+    <p data-tip="${t("Select a historical era preset")}">${t("Historical era")}:</p>
+    <select data-tip="${t("Select a historical era preset")}" id="worldgenEraPreset">
+      ${ERA_PRESETS.map(preset => `<option value="${preset.id}">${t(preset.label)}</option>`).join("")}
+      <option hidden value="custom">${t("Custom")}</option>
+    </select>
+  </div>
+  <div class="head">
+    <p data-tip="${t("Simulation ticks for demographic expansion")}">${t("Simulation ticks")}:</p>
+    <input
+      id="worldgenTicksSlider"
+      data-tip="${t("Simulation ticks for demographic expansion")}"
+      type="range"
+      min="0"
+      max="300"
+      step="5"
+      value="${getSimulationTicks()}"
+      style="flex: 1 1 auto; min-width: 0"
+    />
+    <span id="worldgenTicksValue" style="flex: 0 0 2.2em; text-align: right">${getSimulationTicks()}</span>
   </div>
   <div data-tip="${sentences(t("Click to toggle the layer"), t("Ctrl + click to edit layer style"))}" id="mapLayers"></div>
   <div class="tip">${t("Click to toggle the layer")}. ${t("Ctrl + click to edit layer style")}</div>
@@ -127,6 +158,40 @@ ensureEl<HTMLSelectElement>("worldgenOverlaySelect").addEventListener("change", 
   const select = event.currentTarget as HTMLSelectElement;
   setWorldgenOverlay(select.value as WorldgenOverlayId);
 });
+
+function syncSimulationTickControls(ticks: number): void {
+  const presetSelect = ensureEl<HTMLSelectElement>("worldgenEraPreset");
+  const slider = ensureEl<HTMLInputElement>("worldgenTicksSlider");
+  const label = ensureEl("worldgenTicksValue");
+
+  slider.value = String(ticks);
+  label.textContent = String(ticks);
+
+  const matchingPreset = ERA_PRESETS.find(preset => preset.ticks === ticks);
+  presetSelect.value = matchingPreset ? matchingPreset.id : "custom";
+}
+
+function applySimulationTicks(ticks: number): void {
+  setSimulationTicks(ticks);
+  syncSimulationTickControls(getSimulationTicks());
+  if (typeof pack !== "undefined" && pack?.ecology && pack?.carryingCapacity) {
+    Demographics.generate();
+    refreshWorldgenOverlay();
+  }
+}
+
+ensureEl<HTMLSelectElement>("worldgenEraPreset").addEventListener("change", event => {
+  const select = event.currentTarget as HTMLSelectElement;
+  const preset = ERA_PRESETS.find(item => item.id === select.value);
+  if (preset) applySimulationTicks(preset.ticks);
+});
+
+ensureEl<HTMLInputElement>("worldgenTicksSlider").addEventListener("input", event => {
+  const slider = event.currentTarget as HTMLInputElement;
+  applySimulationTicks(Number(slider.value));
+});
+
+syncSimulationTickControls(getSimulationTicks());
 
 Layers.subscribe(render);
 Layers.subscribe(() => ViewportLayers.renderNow());
