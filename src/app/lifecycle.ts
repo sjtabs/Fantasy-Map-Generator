@@ -19,6 +19,7 @@ import { NameBases } from "@/model/society/names/name-bases";
 import { WorldgenPipeline } from "@/model/worldgen/worldgen-pipeline";
 import { Hatches } from "@/renderers/hatches";
 import { Layers } from "@/renderers/layers";
+import { refreshWorldgenOverlay } from "@/renderers/overlays/worldgen-overlay";
 import { undraw } from "@/renderers/undraw";
 import { is3dView } from "@/renderers/view-mode";
 import { setViewportSize } from "@/renderers/viewport/viewport";
@@ -166,6 +167,7 @@ export const regenerateMap = debounce(async (config?: GenerationConfig | string)
   const generated = await generate(typeof config === "string" ? undefined : config);
   await Layers.loadIcons();
   Layers.drawAll();
+  refreshWorldgenOverlay();
   if (generated) registerMap();
 
   if (is3dView()) Controllers.View3d.redraw();

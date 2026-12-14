@@ -4,6 +4,11 @@ import { Controllers } from "@/controllers";
 import { LAYER_TOGGLES, underlineHotkey } from "@/data/layer-labels";
 import type { LayerId } from "@/renderers/layers";
 import { Layers } from "@/renderers/layers";
+import {
+  setWorldgenOverlay,
+  WORLDGEN_OVERLAY_OPTIONS,
+  type WorldgenOverlayId
+} from "@/renderers/overlays/worldgen-overlay";
 import { ViewportLayers } from "@/renderers/viewport/viewport-renderer";
 import { isCtrlClick } from "@/utils/common-utils";
 import { sentences, t } from "@/utils/i18n";
@@ -29,6 +34,11 @@ export const LAYER_PRESETS: Record<string, string> = {
 export const getLayerByShortcut = (code: string): LayerId | undefined =>
   [...LAYER_TOGGLES].find(([, button]) => button.shortcut === code)?.[0];
 
+const renderWorldgenOptions = (group: "ecology" | "carryingCapacity"): string =>
+  WORLDGEN_OVERLAY_OPTIONS.filter(option => option.group === group)
+    .map(option => `<option value="${option.id}">${t(option.label)}</option>`)
+    .join("");
+
 const TEMPLATE = /* html */ `
   <div class="head">
     <p data-tip="${t("Select a map layers preset")}">${t("Layers preset")}:</p>
@@ -51,6 +61,18 @@ const TEMPLATE = /* html */ `
       style="display: none"
     ></button>
     <button id="layersOrderButton" data-tip="${t("Change the layer order")}" class="icon-sort-alt-down sideButton"></button>
+  </div>
+  <div class="head">
+    <p data-tip="${t("Select a worldgen analytical overlay")}">${t("Worldgen overlay")}:</p>
+    <select data-tip="${t("Select a worldgen analytical overlay")}" id="worldgenOverlaySelect">
+      <option value="none">${t("None")}</option>
+      <optgroup label="${t("Ecology")}">
+        ${renderWorldgenOptions("ecology")}
+      </optgroup>
+      <optgroup label="${t("Carrying Capacity")}">
+        ${renderWorldgenOptions("carryingCapacity")}
+      </optgroup>
+    </select>
   </div>
   <div data-tip="${sentences(t("Click to toggle the layer"), t("Ctrl + click to edit layer style"))}" id="mapLayers"></div>
   <div class="tip">${t("Click to toggle the layer")}. ${t("Ctrl + click to edit layer style")}</div>
@@ -100,6 +122,11 @@ ensureEl("mapLayers").addEventListener("click", event => {
 });
 
 ensureEl("layersOrderButton").addEventListener("click", () => void Controllers.LayersOrder.open());
+
+ensureEl<HTMLSelectElement>("worldgenOverlaySelect").addEventListener("change", event => {
+  const select = event.currentTarget as HTMLSelectElement;
+  setWorldgenOverlay(select.value as WorldgenOverlayId);
+});
 
 Layers.subscribe(render);
 Layers.subscribe(() => ViewportLayers.renderNow());

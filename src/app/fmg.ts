@@ -94,6 +94,7 @@ import { fitLegendBox } from "@/renderers/draw-legend";
 import { EmblemRenderer } from "@/renderers/emblems/renderer";
 import { getLabelsData } from "@/renderers/labels/label-data";
 import { Layers } from "@/renderers/layers";
+import { getWorldgenOverlay, setWorldgenOverlay } from "@/renderers/overlays/worldgen-overlay";
 import { StyleWriter } from "@/renderers/style-writer";
 import { TradeAnimation } from "@/renderers/trade-animation";
 import { ViewportLayers } from "@/renderers/viewport/viewport-renderer";
@@ -279,6 +280,8 @@ const FMG = {
   drawRouteConnections: () => drawRouteConnections(pack),
   drawPoint,
   drawPath,
+  getWorldgenOverlay,
+  setWorldgenOverlay,
   getVertexPath: (cells: number[]) => pathUtils.getVertexPath(cells, pack)
 };
 

@@ -18,6 +18,7 @@ import {
 } from "@/model/units";
 import { Dialog } from "@/ui/dialog/dialog";
 import { debounce, getLatitude, getLongitude } from "@/utils/common-utils";
+import { SEA_LEVEL } from "@/utils/height-utils";
 import { t } from "@/utils/i18n";
 import { ensureEl, getPointer } from "@/utils/node-utils";
 import { rn, si } from "@/utils/number-utils";
@@ -64,6 +65,8 @@ function renderDialog(): void {
     <p><b>${t("Market")}:</b> <span id="infoMarket">n/a</span></p>
     <p><b>${t("Cell Production")}:</b> <span id="infoCellProduction">n/a</span></p>
     <p><b>${t("Burg Production")}:</b> <span id="infoBurgProduction">n/a</span></p>
+    <p><b>${t("Ecology")}:</b> <span id="infoEcology">n/a</span></p>
+    <p><b>${t("Carrying Capacity")}:</b> <span id="infoCarryingCapacity">n/a</span></p>
   </div>`;
 
   ensureEl("dialogs").insertAdjacentHTML("beforeend", HTML);
@@ -119,6 +122,10 @@ function updateFields(point: Point, cellId: number, gridCellId: number): void {
 
   const burgId = cells.burg[cellId];
   set("infoBurgProduction", burgId ? listProduction(Production.getBurgProduction(pack.burgs[burgId])) : "n/a");
+
+  const isLandCell = cells.h[cellId] >= SEA_LEVEL;
+  set("infoEcology", getEcologyInfo(cellId, isLandCell));
+  set("infoCarryingCapacity", getCarryingCapacityInfo(cellId, isLandCell));
 }
 
 function set(id: string, value: string | number) {
@@ -150,6 +157,18 @@ function getMarketInfo(marketId: number | undefined): string {
   const market = Markets.get(marketId);
   const centerBurg = market && pack.burgs[market.centerBurgId];
   return centerBurg ? `${centerBurg.name} market (${marketId})` : `market ${marketId}`;
+}
+
+function getEcologyInfo(cellId: number, isLandCell: boolean): string {
+  const ecology = pack.ecology;
+  if (!isLandCell || !ecology) return "n/a";
+  return `Soil ${ecology.soil[cellId]} · Slope ${ecology.slope[cellId]} · Water ${ecology.freshwater[cellId]} · Pasture ${ecology.pasture[cellId]} · Fish ${ecology.fisheries[cellId]}`;
+}
+
+function getCarryingCapacityInfo(cellId: number, isLandCell: boolean): string {
+  const capacity = pack.carryingCapacity;
+  if (!isLandCell || !capacity) return "n/a";
+  return `Agri ${si(capacity.agriculture[cellId])} · Pastoral ${si(capacity.pastoral[cellId])} · Fish ${si(capacity.fishing[cellId])} · Forage ${si(capacity.foraging[cellId])} · Max ${si(capacity.maxPotential[cellId])}`;
 }
 
 function listProduction(produced: Record<string, number>): string {

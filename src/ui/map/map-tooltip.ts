@@ -14,6 +14,7 @@ import { convertTemperature, getCellPopulation, getFriendlyHeight, getFriendlyPr
 import { goodBadge } from "@/renderers/draw-goods";
 import { Layers } from "@/renderers/layers";
 import { isDevelopmentOverlayShown } from "@/renderers/overlays/development-overlay";
+import { getWorldgenOverlayTip, isWorldgenOverlayShown } from "@/renderers/overlays/worldgen-overlay";
 import type { Good } from "@/types/economy";
 import type { Point } from "@/types/global";
 import { developmentTip } from "@/ui/development-view";
@@ -391,6 +392,11 @@ function getGoodsTip(target: SVGElement, cellId: number): string | undefined {
 
 /** Show the value of the active data layer in the hovered cell */
 function showLayerTip(point: Point, cellId: number, gridCellId: number, isLand: boolean): void {
+  if (isWorldgenOverlayShown() && isLand) {
+    const overlayTip = getWorldgenOverlayTip(cellId);
+    if (overlayTip !== null) return void tip(overlayTip);
+  }
+
   const { cells } = pack;
   if (Layers.isOn("precipitation") && isLand)
     return void tip(t("Annual Precipitation: {{value}}", { value: getFriendlyPrecipitation(cellId, pack, grid) }));
