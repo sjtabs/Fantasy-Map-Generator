@@ -16,6 +16,7 @@ import { Icons } from "@/model/icons";
 import { mapHistory, registerMap } from "@/model/map-history";
 import { Options } from "@/model/options/options-model";
 import { NameBases } from "@/model/society/names/name-bases";
+import { WorldgenPipeline } from "@/model/worldgen/worldgen-pipeline";
 import { Hatches } from "@/renderers/hatches";
 import { Layers } from "@/renderers/layers";
 import { undraw } from "@/renderers/undraw";
@@ -110,6 +111,7 @@ export async function generate(config?: GenerationConfig): Promise<boolean> {
     const cutoff = stopAt ?? defaultPipelineCutoff ?? undefined;
     await GenerationPipeline.run({ graph: precreatedGraph }, { stopAt: cutoff });
     if (cutoff) ensurePackDefaults();
+    if (cutoff === PHYSICAL_CUTOFF_STEP) await WorldgenPipeline.run();
     Hatches.sync(); // drops the previous map's derived hatchings
     Options.persist();
 

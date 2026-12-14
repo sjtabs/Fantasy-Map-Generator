@@ -6,6 +6,7 @@ import { Layers } from "@/renderers/layers";
 import type { GridGraph } from "@/types/grid-graph";
 import type { PackedGraph } from "@/types/packed-graph";
 import { C_12 } from "@/utils/color-utils";
+import { SEA_LEVEL } from "@/utils/height-utils";
 import { normalize } from "@/utils/number-utils";
 import { round } from "@/utils/string-utils";
 
@@ -45,6 +46,43 @@ export const drawPolygons = (data: number[], grid: GridGraph): void => {
     .attr("points", (_d: number, i: number) => String(Grid.getPolygon(i, grid)))
     .attr("fill", (d: number) => scheme(d))
     .attr("stroke", (d: number) => scheme(d));
+};
+
+/**
+ * Draw a land-only heatmap over `pack` cells in the `#debug` SVG layer.
+ * Normalizes strictly over land cells (`h >= SEA_LEVEL`) so water zeros do not flatten the color scale.
+ * @param values - Per-cell numeric array (e.g. `pack.ecology.soil` or `pack.carryingCapacity.agriculture`)
+ */
+export const drawPackHeatmap = (values: ArrayLike<number>): void => {
+  const debugLayer = Layers.get("debug").find();
+  select(debugLayer).selectAll("polygon").remove();
+
+  const { cells, vertices } = pack;
+  const landValues: { cellId: number; value: number }[] = [];
+  let minVal = Infinity;
+  let maxVal = -Infinity;
+
+  for (let i = 0; i < cells.i.length; i++) {
+    if (cells.h[i] < SEA_LEVEL) continue;
+    const value = values[i] ?? 0;
+    landValues.push({ cellId: i, value });
+    if (value < minVal) minVal = value;
+    if (value > maxVal) maxVal = value;
+  }
+
+  if (!landValues.length) return;
+
+  const scheme = HeightmapColorSchemes.get(styles.heightmap.groups.landHeights.options.scheme);
+  const flat = maxVal === minVal;
+
+  select(debugLayer)
+    .selectAll("polygon")
+    .data(landValues)
+    .enter()
+    .append("polygon")
+    .attr("points", ({ cellId }) => String(cells.v[cellId].map(vertexId => vertices.p[vertexId])))
+    .attr("fill", ({ value }) => scheme(flat ? 0.5 : 1 - normalize(value, minVal, maxVal)))
+    .attr("stroke", ({ value }) => scheme(flat ? 0.5 : 1 - normalize(value, minVal, maxVal)));
 };
 
 /**

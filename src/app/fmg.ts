@@ -1,7 +1,14 @@
 // `window.FMG`: what the browser console and the Assistant's read_map scripts reach. The app never reads it
 import { hideOptions, toggleOptions } from "@/app/chrome/options-panel";
 import { changeCellsDensity } from "@/app/chrome/tabs/options-tab";
-import { drawCellsValue, drawPath, drawPoint, drawPolygons, drawRouteConnections } from "@/app/debug-drawing";
+import {
+  drawCellsValue,
+  drawPackHeatmap,
+  drawPath,
+  drawPoint,
+  drawPolygons,
+  drawRouteConnections
+} from "@/app/debug-drawing";
 import { applyLayersPreset, applyURLLayers } from "@/app/layers-presets";
 import { getPipelineCutoff, regenerateMap, regeneratePrompt, setPipelineCutoff } from "@/app/lifecycle";
 import { generateMapWithSeed, restoreSeed, showSeedHistoryDialog } from "@/app/seed";
@@ -80,6 +87,9 @@ import { Notes } from "@/model/story/notes";
 import { Styles } from "@/model/styles/styles";
 import { Tags } from "@/model/tags";
 import * as units from "@/model/units";
+import { CarryingCapacity } from "@/model/worldgen/carrying-capacity-generator";
+import { Ecology } from "@/model/worldgen/ecology-generator";
+import { WorldgenPipeline } from "@/model/worldgen/worldgen-pipeline";
 import { fitLegendBox } from "@/renderers/draw-legend";
 import { EmblemRenderer } from "@/renderers/emblems/renderer";
 import { getLabelsData } from "@/renderers/labels/label-data";
@@ -155,12 +165,14 @@ const FMG = {
   AddedLabels,
   Biomes,
   Burgs,
+  CarryingCapacity,
   Coastline,
   Coordinates,
   Cultures,
   CustomIcons,
   Deals,
   Development,
+  Ecology,
   EconomyDebug,
   Emblems,
   ErasePipeline,
@@ -219,6 +231,7 @@ const FMG = {
   TradeRoutes,
   TradeTraffic,
   Transports,
+  WorldgenPipeline,
   Zones,
 
   Layers,
@@ -261,6 +274,7 @@ const FMG = {
 
   // debugging aids for the devtools prompt, drawn into the #debug layer
   drawCellsValue: (data: unknown[], points = pack.cells.p) => drawCellsValue(data, points),
+  drawPackHeatmap,
   drawPolygons: (data: number[]) => drawPolygons(data, grid),
   drawRouteConnections: () => drawRouteConnections(pack),
   drawPoint,
