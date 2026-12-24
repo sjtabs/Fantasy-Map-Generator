@@ -2,8 +2,8 @@
  * Variable-era subsistence & demographic expansion generator (`pack.demographics`).
  *
  * Consumes `pack.ecology` and `pack.carryingCapacity` alongside post-`ice` physical fields
- * (`pack.cells.{h, c, area, p}`) and simulates `0..400` ticks of subsistence transitions,
- * logistic population growth, agricultural hearth expansion, and frontier pastoralism.
+ * (`pack.cells.{h, c, area, p}`) and simulates `0..maxSimulationTicks` ticks (up to `5000`, default `400`)
+ * of subsistence transitions, logistic population growth, agricultural hearth expansion, and frontier pastoralism.
  *
  * Units & Missing-Value Semantics:
  * - `population`: realized people per cell (`Float32Array`, `0` on water where `h < 20`).
@@ -57,16 +57,19 @@ export interface DemographicsLayer {
 }
 
 const MIN_SIMULATION_TICKS = 0;
-const MAX_SIMULATION_TICKS = 400;
+const MIN_MAX_TICKS = 50;
+const HARD_MAX_SIMULATION_TICKS = 5000;
+const DEFAULT_MAX_SIMULATION_TICKS = 400;
 const DEFAULT_SIMULATION_TICKS = 60;
 
 // Tick-0 equilibrium fraction of foraging+fishing capacity; below 1.0 to leave modest pre-agrarian slack.
 const PRE_AGRARIAN_EQUILIBRIUM = 0.85;
-const MAX_HEARTHS = 5;
+const MIN_MAX_HEARTHS = 0;
+const HARD_MAX_HEARTHS = 50;
+const DEFAULT_MAX_HEARTHS = 5;
 const TOP_TIER_FRACTION = 0.15;
 // Minimum hearth density relative to the map's peak cell so subpar terrain never sparks as an independent hearth.
 const MIN_HEARTH_DENSITY_RATIO = 0.3;
-const HEARTH_SPACING_FRACTION = 0.18;
 const HEARTH_INITIAL_FILL = 0.25;
 const CONVERSION_INITIAL_FILL = 0.15;
 
@@ -80,21 +83,46 @@ const PRESSURE_FILL_THRESHOLD = 0.45;
 const SUBPAR_FORAGING_RATIO = 0.5;
 const DISPLACE_PASTORAL_RATIO = 0.7;
 
+let maxSimulationTicks = DEFAULT_MAX_SIMULATION_TICKS;
 let simulationTicks = DEFAULT_SIMULATION_TICKS;
+let maxHearths = DEFAULT_MAX_HEARTHS;
 
-function clampSimulationTicks(ticks: number): number {
+function clampSimulationTicks(ticks: number, maxTicks = maxSimulationTicks): number {
   if (!Number.isFinite(ticks)) return simulationTicks;
-  return Math.round(minmax(ticks, MIN_SIMULATION_TICKS, MAX_SIMULATION_TICKS));
+  return Math.round(minmax(ticks, MIN_SIMULATION_TICKS, maxTicks));
 }
 
-/** Return the active simulation time horizon in ticks (`0–400`, default `60`). */
+/** Return the active upper bound for simulation ticks (`50–5000`, default `400`). */
+export function getMaxSimulationTicks(): number {
+  return maxSimulationTicks;
+}
+
+/** Set the simulation tick upper bound (`50–5000`), clamping active ticks downward if needed. */
+export function setMaxSimulationTicks(maxTicks: number): void {
+  if (!Number.isFinite(maxTicks)) return;
+  maxSimulationTicks = Math.round(minmax(maxTicks, MIN_MAX_TICKS, HARD_MAX_SIMULATION_TICKS));
+  if (simulationTicks > maxSimulationTicks) simulationTicks = maxSimulationTicks;
+}
+
+/** Return the active simulation time horizon in ticks (`0–maxSimulationTicks`, default `60`). */
 export function getSimulationTicks(): number {
   return simulationTicks;
 }
 
-/** Set the simulation time horizon in ticks, clamped to integer `0–400`. */
+/** Set the simulation time horizon in ticks, clamped to integer `0–maxSimulationTicks`. */
 export function setSimulationTicks(ticks: number): void {
   simulationTicks = clampSimulationTicks(ticks);
+}
+
+/** Return the maximum number of independent agricultural hearths (`0–50`, default `5`). */
+export function getMaxHearths(): number {
+  return maxHearths;
+}
+
+/** Set the maximum number of independent agricultural hearths, clamped to integer `0–50`. */
+export function setMaxHearths(count: number): void {
+  if (!Number.isFinite(count)) return;
+  maxHearths = Math.round(minmax(count, MIN_MAX_HEARTHS, HARD_MAX_HEARTHS));
 }
 
 interface HearthCandidate {
@@ -109,8 +137,11 @@ function selectHearths(
   area: ArrayLike<number>,
   neighbors: number[][],
   points: [number, number][] | undefined,
-  random: () => number
+  random: () => number,
+  hearthLimit: number
 ): { id: number; cellId: number; startTick: number }[] {
+  if (hearthLimit <= 0) return [];
+
   const candidates: HearthCandidate[] = [];
   for (let idx = 0; idx < landCount; idx++) {
     const cellId = landIndices[idx];
@@ -125,7 +156,7 @@ function selectHearths(
   candidates.sort((a, b) => b.density - a.density || a.cellId - b.cellId);
   const topDensity = candidates[0].density;
   const minTierDensity = topDensity * MIN_HEARTH_DENSITY_RATIO;
-  const maxTierIndex = Math.max(MAX_HEARTHS, Math.ceil(candidates.length * TOP_TIER_FRACTION));
+  const maxTierIndex = Math.max(hearthLimit, Math.ceil(candidates.length * TOP_TIER_FRACTION));
 
   const hasCoords = Boolean(points && points.length > 0);
   let minDistSq = 0;
@@ -144,14 +175,16 @@ function selectHearths(
     }
     if (Number.isFinite(minX)) {
       const diag = Math.hypot(maxX - minX, maxY - minY);
-      minDistSq = (diag * HEARTH_SPACING_FRACTION) ** 2;
+      // Scale spacing inversely with sqrt(K) so higher hearth counts still fit on the map.
+      const spacingFraction = minmax(0.4 / Math.sqrt(Math.max(hearthLimit, 1)), 0.04, 0.22);
+      minDistSq = (diag * spacingFraction) ** 2;
     }
   }
 
   const hearths: { id: number; cellId: number; startTick: number }[] = [];
   const blockedCells = new Set<number>();
 
-  for (let i = 0; i < candidates.length && i < maxTierIndex && hearths.length < MAX_HEARTHS; i++) {
+  for (let i = 0; i < candidates.length && i < maxTierIndex && hearths.length < hearthLimit; i++) {
     const { cellId, density } = candidates[i];
     if (density < minTierDensity) break;
 
@@ -176,8 +209,8 @@ function selectHearths(
     }
 
     const id = hearths.length + 1;
-    // Hearth 1 sparks immediately at tick 1; hearths 2–5 stagger across ticks 8–38 for multi-wave emergence.
-    const startTick = id === 1 ? 1 : Math.round(8 + (id - 2) * 8 + random() * 6);
+    // Hearth 1 sparks immediately at tick 1; hearths 2..K stagger across ticks 8..42 regardless of K.
+    const startTick = id === 1 ? 1 : Math.round(8 + ((id - 2) / Math.max(hearthLimit - 1, 1)) * 28 + random() * 6);
     hearths.push({ id, cellId, startTick });
 
     if (!hasCoords || minDistSq === 0) {
@@ -197,7 +230,7 @@ class DemographicsGenerator {
    * Simulate variable-era subsistence & demographic expansion and attach `pack.demographics`.
    * Throws if `pack.ecology` or `pack.carryingCapacity` has not been generated yet.
    */
-  generate(ticksOverride?: number): DemographicsLayer {
+  generate(ticksOverride?: number, maxHearthsOverride?: number): DemographicsLayer {
     const ecology = pack.ecology;
     if (!ecology) {
       throw new Error("Demographics.generate requires pack.ecology; run Ecology.generate() first");
@@ -207,7 +240,12 @@ class DemographicsGenerator {
       throw new Error("Demographics.generate requires pack.carryingCapacity; run CarryingCapacity.generate() first");
     }
 
-    const targetTicks = ticksOverride === undefined ? simulationTicks : clampSimulationTicks(ticksOverride);
+    const targetTicks =
+      ticksOverride === undefined ? simulationTicks : clampSimulationTicks(ticksOverride, HARD_MAX_SIMULATION_TICKS);
+    const hearthLimit =
+      maxHearthsOverride !== undefined && Number.isFinite(maxHearthsOverride)
+        ? Math.round(minmax(maxHearthsOverride, MIN_MAX_HEARTHS, HARD_MAX_HEARTHS))
+        : maxHearths;
     const mapSeed = (typeof options !== "undefined" ? options.map?.seed : undefined) ?? "default";
     const random = Alea(`${mapSeed}:demographics`);
 
@@ -238,7 +276,7 @@ class DemographicsGenerator {
       }
     }
 
-    const selectedHearths = selectHearths(landIndices, landCount, agriculture, area, c, p, random);
+    const selectedHearths = selectHearths(landIndices, landCount, agriculture, area, c, p, random, hearthLimit);
     const activeHearths = selectedHearths.filter(hearth => hearth.startTick <= targetTicks);
 
     // Pre-allocate expansion accumulators outside the tick loop to avoid per-tick GC churn.

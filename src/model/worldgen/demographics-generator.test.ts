@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { Demographics, getSimulationTicks, SubsistenceMode, setSimulationTicks } from "./demographics-generator";
+import {
+  Demographics,
+  getMaxHearths,
+  getMaxSimulationTicks,
+  getSimulationTicks,
+  SubsistenceMode,
+  setMaxHearths,
+  setMaxSimulationTicks,
+  setSimulationTicks
+} from "./demographics-generator";
 
 interface DemoCellSpec {
   h: number;
@@ -59,6 +68,8 @@ function stubDemographicsWorld(cellSpecs: DemoCellSpec[], seed = "test-seed"): v
 }
 
 afterEach(() => {
+  setMaxSimulationTicks(400);
+  setMaxHearths(5);
   setSimulationTicks(60);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -76,6 +87,76 @@ describe("demographics-generator", () => {
 
     setSimulationTicks(42.6);
     expect(getSimulationTicks()).toBe(43);
+  });
+
+  test("setMaxSimulationTicks clamps to 50..5000 and clamps simulationTicks downward when lowered", () => {
+    expect(getMaxSimulationTicks()).toBe(400);
+
+    setMaxSimulationTicks(10);
+    expect(getMaxSimulationTicks()).toBe(50);
+
+    setMaxSimulationTicks(9999);
+    expect(getMaxSimulationTicks()).toBe(5000);
+
+    setSimulationTicks(1200);
+    expect(getSimulationTicks()).toBe(1200);
+
+    setMaxSimulationTicks(150.4);
+    expect(getMaxSimulationTicks()).toBe(150);
+    expect(getSimulationTicks()).toBe(150);
+  });
+
+  test("setMaxHearths(0) produces 0 hearths and zero agricultural cells even at ticks = 60", () => {
+    stubDemographicsWorld([
+      { h: 25, c: [1], p: [0, 0], foraging: 120, agriculture: 10000 },
+      { h: 25, c: [0], p: [100, 0], foraging: 100, agriculture: 8000 }
+    ]);
+
+    setMaxHearths(0);
+    expect(getMaxHearths()).toBe(0);
+
+    const demo = Demographics.generate(60);
+    expect(demo.hearths).toHaveLength(0);
+    expect(Array.from(demo.mode).filter(m => m === SubsistenceMode.Agriculture)).toHaveLength(0);
+    expect(demo.mode[0]).toBe(SubsistenceMode.Foraging);
+    expect(demo.mode[1]).toBe(SubsistenceMode.Foraging);
+  });
+
+  test("raising setMaxHearths allows >5 spatially separated hearths with bounded early startTicks", () => {
+    const cols = 6;
+    const rows = 4;
+    const gridCells: DemoCellSpec[] = [];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const idx = y * cols + x;
+        const neighbors: number[] = [];
+        if (x > 0) neighbors.push(idx - 1);
+        if (x < cols - 1) neighbors.push(idx + 1);
+        if (y > 0) neighbors.push(idx - cols);
+        if (y < rows - 1) neighbors.push(idx + cols);
+        gridCells.push({
+          h: 25,
+          c: neighbors,
+          p: [x * 100, y * 100],
+          foraging: 120,
+          agriculture: 10000 - idx * 50
+        });
+      }
+    }
+
+    setMaxHearths(12);
+    expect(getMaxHearths()).toBe(12);
+
+    stubDemographicsWorld(gridCells, "multi-hearth-seed");
+    const demo = Demographics.generate(60);
+
+    expect(demo.hearths.length).toBeGreaterThan(5);
+    expect(demo.hearths.length).toBeLessThanOrEqual(12);
+    expect(demo.hearths[0].startTick).toBe(1);
+    for (const hearth of demo.hearths) {
+      expect(hearth.startTick).toBeGreaterThanOrEqual(1);
+      expect(hearth.startTick).toBeLessThanOrEqual(46);
+    }
   });
 
   test("ticks = 0 yields only Uninhabited, Foraging, or Fishing on land and 0 on water", () => {

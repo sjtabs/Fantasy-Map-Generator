@@ -88,7 +88,15 @@ import { Styles } from "@/model/styles/styles";
 import { Tags } from "@/model/tags";
 import * as units from "@/model/units";
 import { CarryingCapacity } from "@/model/worldgen/carrying-capacity-generator";
-import { Demographics, getSimulationTicks, setSimulationTicks } from "@/model/worldgen/demographics-generator";
+import {
+  Demographics,
+  getMaxHearths,
+  getMaxSimulationTicks,
+  getSimulationTicks,
+  setMaxHearths,
+  setMaxSimulationTicks,
+  setSimulationTicks
+} from "@/model/worldgen/demographics-generator";
 import { Ecology } from "@/model/worldgen/ecology-generator";
 import { WorldgenPipeline } from "@/model/worldgen/worldgen-pipeline";
 import { fitLegendBox } from "@/renderers/draw-legend";
@@ -286,6 +294,10 @@ const FMG = {
   setWorldgenOverlay,
   getSimulationTicks,
   setSimulationTicks,
+  getMaxSimulationTicks,
+  setMaxSimulationTicks,
+  getMaxHearths,
+  setMaxHearths,
   getVertexPath: (cells: number[]) => pathUtils.getVertexPath(cells, pack)
 };
 

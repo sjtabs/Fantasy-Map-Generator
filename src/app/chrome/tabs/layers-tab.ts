@@ -5,7 +5,11 @@ import { LAYER_TOGGLES, underlineHotkey } from "@/data/layer-labels";
 import {
   Demographics,
   ERA_PRESETS,
+  getMaxHearths,
+  getMaxSimulationTicks,
   getSimulationTicks,
+  setMaxHearths,
+  setMaxSimulationTicks,
   setSimulationTicks
 } from "@/model/worldgen/demographics-generator";
 import type { LayerId } from "@/renderers/layers";
@@ -17,7 +21,7 @@ import {
   type WorldgenOverlayId
 } from "@/renderers/overlays/worldgen-overlay";
 import { ViewportLayers } from "@/renderers/viewport/viewport-renderer";
-import { isCtrlClick } from "@/utils/common-utils";
+import { debounce, isCtrlClick } from "@/utils/common-utils";
 import { sentences, t } from "@/utils/i18n";
 import { ensureEl, findEl } from "@/utils/node-utils";
 
@@ -98,12 +102,37 @@ const TEMPLATE = /* html */ `
       data-tip="${t("Simulation ticks for demographic expansion")}"
       type="range"
       min="0"
-      max="300"
+      max="${getMaxSimulationTicks()}"
       step="5"
       value="${getSimulationTicks()}"
       style="flex: 1 1 auto; min-width: 0"
     />
-    <span id="worldgenTicksValue" style="flex: 0 0 2.2em; text-align: right">${getSimulationTicks()}</span>
+    <span id="worldgenTicksValue" style="flex: 0 0 2.6em; text-align: right">${getSimulationTicks()}</span>
+  </div>
+  <div class="head">
+    <p data-tip="${t("Maximum simulation ticks and agricultural hearths")}">${t("Sim limits")}:</p>
+    <label for="worldgenMaxTicks" data-tip="${t("Maximum simulation ticks (50–5000)")}">${t("Max ticks")}</label>
+    <input
+      id="worldgenMaxTicks"
+      data-tip="${t("Maximum simulation ticks (50–5000)")}"
+      type="number"
+      min="50"
+      max="5000"
+      step="50"
+      value="${getMaxSimulationTicks()}"
+      style="width: 3.8em"
+    />
+    <label for="worldgenMaxHearths" data-tip="${t("Maximum agricultural hearths (0–50)")}" style="margin-left: auto">${t("Max hearths")}</label>
+    <input
+      id="worldgenMaxHearths"
+      data-tip="${t("Maximum agricultural hearths (0–50)")}"
+      type="number"
+      min="0"
+      max="50"
+      step="1"
+      value="${getMaxHearths()}"
+      style="width: 3em"
+    />
   </div>
   <div data-tip="${sentences(t("Click to toggle the layer"), t("Ctrl + click to edit layer style"))}" id="mapLayers"></div>
   <div class="tip">${t("Click to toggle the layer")}. ${t("Ctrl + click to edit layer style")}</div>
@@ -159,13 +188,28 @@ ensureEl<HTMLSelectElement>("worldgenOverlaySelect").addEventListener("change", 
   setWorldgenOverlay(select.value as WorldgenOverlayId);
 });
 
+function regenerateDemographics(): void {
+  if (typeof pack !== "undefined" && pack?.ecology && pack?.carryingCapacity) {
+    Demographics.generate();
+    refreshWorldgenOverlay();
+  }
+}
+
+const regenerateDemographicsDebounced = debounce(regenerateDemographics, 80);
+
 function syncSimulationTickControls(ticks: number): void {
   const presetSelect = ensureEl<HTMLSelectElement>("worldgenEraPreset");
   const slider = ensureEl<HTMLInputElement>("worldgenTicksSlider");
   const label = ensureEl("worldgenTicksValue");
+  const maxTicksInput = ensureEl<HTMLInputElement>("worldgenMaxTicks");
+  const maxHearthsInput = ensureEl<HTMLInputElement>("worldgenMaxHearths");
 
+  const maxTicks = getMaxSimulationTicks();
+  slider.max = String(maxTicks);
   slider.value = String(ticks);
   label.textContent = String(ticks);
+  maxTicksInput.value = String(maxTicks);
+  maxHearthsInput.value = String(getMaxHearths());
 
   const matchingPreset = ERA_PRESETS.find(preset => preset.ticks === ticks);
   presetSelect.value = matchingPreset ? matchingPreset.id : "custom";
@@ -174,10 +218,7 @@ function syncSimulationTickControls(ticks: number): void {
 function applySimulationTicks(ticks: number): void {
   setSimulationTicks(ticks);
   syncSimulationTickControls(getSimulationTicks());
-  if (typeof pack !== "undefined" && pack?.ecology && pack?.carryingCapacity) {
-    Demographics.generate();
-    refreshWorldgenOverlay();
-  }
+  regenerateDemographics();
 }
 
 ensureEl<HTMLSelectElement>("worldgenEraPreset").addEventListener("change", event => {
@@ -186,9 +227,37 @@ ensureEl<HTMLSelectElement>("worldgenEraPreset").addEventListener("change", even
   if (preset) applySimulationTicks(preset.ticks);
 });
 
-ensureEl<HTMLInputElement>("worldgenTicksSlider").addEventListener("input", event => {
+const worldgenTicksSlider = ensureEl<HTMLInputElement>("worldgenTicksSlider");
+worldgenTicksSlider.addEventListener("input", event => {
   const slider = event.currentTarget as HTMLInputElement;
-  applySimulationTicks(Number(slider.value));
+  setSimulationTicks(Number(slider.value));
+  syncSimulationTickControls(getSimulationTicks());
+  regenerateDemographicsDebounced();
+});
+
+// Guarantee the final settled thumb value regenerates if released during the 80ms cooldown.
+worldgenTicksSlider.addEventListener("change", event => {
+  const slider = event.currentTarget as HTMLInputElement;
+  setSimulationTicks(Number(slider.value));
+  const ticks = getSimulationTicks();
+  syncSimulationTickControls(ticks);
+  if (typeof pack !== "undefined" && pack.demographics?.ticks !== ticks) {
+    regenerateDemographics();
+  }
+});
+
+ensureEl<HTMLInputElement>("worldgenMaxTicks").addEventListener("change", event => {
+  const input = event.currentTarget as HTMLInputElement;
+  setMaxSimulationTicks(Number(input.value));
+  syncSimulationTickControls(getSimulationTicks());
+  regenerateDemographics();
+});
+
+ensureEl<HTMLInputElement>("worldgenMaxHearths").addEventListener("change", event => {
+  const input = event.currentTarget as HTMLInputElement;
+  setMaxHearths(Number(input.value));
+  input.value = String(getMaxHearths());
+  regenerateDemographics();
 });
 
 syncSimulationTickControls(getSimulationTicks());
